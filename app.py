@@ -50,14 +50,14 @@ st.sidebar.markdown('### ⚗️ MET-LAB')
 st.sidebar.caption('KNOWLEDGE HUB · FICTIONAL PROTOTYPE')
 page=st.sidebar.radio('Navigate',['Home','Public Projects','Public Documents','Department Access','About'])
 st.sidebar.divider()
-st.sidebar.warning('DEMO ONLY. Role selection is not secure login. Do not enter real workplace information or upload confidential documents.')
+st.sidebar.warning('DEMO ONLY. Role selection is not secure login. Do not enter real workplace information or upload confidential documents. File uploads are session-only.')
 
 if page=='Home':
  header('PUBLIC PORTAL','Metallurgical Knowledge Hub','Public learning resources plus a simulated private departmental workspace.')
  a,b,c=st.columns(3)
  a.metric('Fictional projects',3);b.metric('Public sample records',3);c.metric('Real departmental records',0)
  tile('Public knowledge','Browse fictional projects and examples without entering the departmental workspace.','OPEN')
- tile('Department workspace','Try project registration, document records, revision history, recycle bin and role-based screens. All changes remain in this browser session.','SIMULATED')
+ tile('Department workspace','Try project editing, fictional file attachments, revision history, recycle bin and role-based screens. All changes remain in this browser session.','SIMULATED')
 elif page=='Public Projects':
  header('PUBLIC LIBRARY','Public Projects','Read-only fictional project examples.')
  for p in seed()['projects']:tile(p['title'],p['description'],p['category'])
@@ -94,10 +94,17 @@ else:
     st.write(f"Linked active records: {sum(d['project']==p['id'] and not d['deleted'] for d in db['docs'])}")
     if can_edit():
      with st.form('project_edit_'+p['id']):
-      newstatus=st.selectbox('Project status',['Active','Review','Completed','On Hold'],index=['Active','Review','Completed','On Hold'].index(p['status']))
-      if st.form_submit_button('Update status'):
-       if p['status']!=newstatus:p['status']=newstatus;log('Updated project status',p['id'])
-       st.rerun()
+      newtitle=st.text_input('Edit project name',value=p['title'])
+      newdesc=st.text_area('Edit description',value=p['description'])
+      categories=['Hydrometallurgy','Quality','Water Analysis','Materials','Other']
+      newcat=st.selectbox('Edit category',categories,index=categories.index(p['category']) if p['category'] in categories else 4)
+      statuses=['Active','Review','Completed','On Hold']
+      newstatus=st.selectbox('Project status',statuses,index=statuses.index(p['status']))
+      if st.form_submit_button('Save project changes'):
+       if not newtitle.strip():st.error('Project title is required.')
+       else:
+        p.update(title=newtitle.strip()[:120],description=newdesc[:2000],category=newcat,status=newstatus)
+        log('Edited project',p['id']);st.rerun()
   if can_edit():
    st.subheader('Register fictional project')
    with st.form('new_project',clear_on_submit=True):
@@ -118,10 +125,23 @@ else:
    with st.expander(f"{d['id']} · {d['title']} · v{latest(d)['v']} · {d['status']}"):
     st.caption(f"{project_name(d['project'])} | {d['type']} | Owner: {d['owner']}")
     st.write(latest(d)['body'])
+    if d.get('attachment'):
+     st.download_button('Download demo attachment',d['attachment']['data'],file_name=d['attachment']['name'],mime=d['attachment']['mime'],key='file'+d['id'])
     st.download_button('Download fictional text',latest(d)['body'],file_name=d['id']+'.txt',mime='text/plain',key='dl'+d['id'])
     with st.expander('Version history'):
      for v in reversed(d['versions']):st.write(f"Version {v['v']} | {v['date']} | {v['by']}");st.caption(v['body'])
     if can_edit():
+     with st.form('metadata'+d['id']):
+      newtitle=st.text_input('Edit document title',value=d['title'])
+      choices=[p['id'] for p in db['projects']]
+      newproject=st.selectbox('Linked project',choices,index=choices.index(d['project']),format_func=project_name)
+      types=['Report','Procedure','Article','Result','Other']
+      newtype=st.selectbox('Document type',types,index=types.index(d['type']))
+      if st.form_submit_button('Save document details'):
+       if not newtitle.strip():st.error('Document title required.')
+       else:
+        d.update(title=newtitle.strip()[:120],project=newproject,type=newtype)
+        log('Edited document details',d['id']);st.rerun()
      with st.form('rev'+d['id']):
       body=st.text_area('New revision text (fictional only)',value=latest(d)['body'],height=110)
       status=st.selectbox('Document status',['Draft','In Review','Approved (Demo)'],index=['Draft','In Review','Approved (Demo)'].index(d['status']))
@@ -132,17 +152,23 @@ else:
         d['versions'].append({'v':latest(d)['v']+1,'body':body[:10000],'date':now(),'by':st.session_state.persona});d['status']=status;log('Added document revision',d['id']);st.rerun()
      if st.button('Move to recycle bin',key='delete'+d['id']):d['deleted']=True;log('Moved document to recycle bin',d['id']);st.rerun()
   if can_edit():
-   st.subheader('Create fictional document record')
-   st.caption('This simulates a document upload by saving a title and text in memory. Real file uploads are intentionally disabled.')
+   st.subheader('Add document from the website')
+   st.caption('Demo files only. Attach a small fictional PDF, DOCX, XLSX or TXT file (maximum 1 MB). It stays in this temporary session, not permanent storage.')
    with st.form('create_doc',clear_on_submit=True):
     title=st.text_input('Document title')
     pid=st.selectbox('Project',[p['id'] for p in db['projects']],format_func=project_name)
     kind=st.selectbox('Type',['Report','Procedure','Article','Result','Other'])
     body=st.text_area('Fictional content / summary')
-    if st.form_submit_button('Save record'):
-     if not title.strip() or not body.strip():st.error('Title and content are required.')
+    attachment=st.file_uploader('Optional fictional file',type=['pdf','docx','xlsx','txt'],help='Only fictional demonstration files. Never upload company reports.')
+    if st.form_submit_button('Save document'):
+     if not title.strip() or not body.strip():st.error('Title and summary are required.')
+     elif attachment is not None and attachment.size>1_000_000:st.error('The demo file must be smaller than 1 MB.')
      else:
-      did=ident('DOC');db['docs'].append({'id':did,'project':pid,'title':title.strip()[:120],'type':kind,'status':'Draft','owner':st.session_state.persona,'deleted':False,'versions':[{'v':1,'body':body[:10000],'date':now(),'by':st.session_state.persona}]});log('Created document record',did);st.rerun()
+      did=ident('DOC')
+      d={'id':did,'project':pid,'title':title.strip()[:120],'type':kind,'status':'Draft','owner':st.session_state.persona,'deleted':False,'versions':[{'v':1,'body':body[:10000],'date':now(),'by':st.session_state.persona}]}
+      if attachment is not None:
+       d['attachment']={'name':attachment.name.split('/')[-1].split('\\')[-1][:120],'mime':attachment.type or 'application/octet-stream','data':attachment.getvalue()}
+      db['docs'].append(d);log('Created document record',did);st.rerun()
  elif tab=='Recycle Bin':
   deleted=[d for d in db['docs'] if d['deleted']]
   st.caption(f'{len(deleted)} deleted demonstration records')
@@ -165,6 +191,14 @@ else:
     if not name.strip():st.error('Enter a name.')
     elif any(u['name'].casefold()==name.strip().casefold() for u in db['users']):st.error('That demo name already exists.')
     else:db['users'].append({'name':name.strip()[:80],'role':newrole});log('Added demo user',name.strip()[:80]);st.rerun()
+  st.subheader('Edit a demo employee role')
+  user_name=st.selectbox('Select demo employee',[u['name'] for u in db['users']],key='edit_user_name')
+  selected_user=next(u for u in db['users'] if u['name']==user_name)
+  with st.form('edit_role'):
+   newrole=st.selectbox('Change role to',['Viewer','Editor','Admin'],index=['Viewer','Editor','Admin'].index(selected_user['role']))
+   if st.form_submit_button('Save role'):
+    if user_name==st.session_state.persona and newrole!='Admin':st.error('Switch to another demo admin before removing your own demo admin role.')
+    else:selected_user['role']=newrole;log('Updated demo role',user_name);st.rerun()
   st.caption('No emails, passwords, invitations or real identity checks are used.')
   st.divider()
   if st.button('Reset all fictional workspace data'):
