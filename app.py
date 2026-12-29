@@ -1,206 +1,177 @@
-"""MET-LAB fictional hybrid prototype. Session-only; no authentication or durable storage."""
+"""MET-LAB V3 public demo. Entirely fictional, session-only, no confidential data."""
 import html, json, uuid
 from datetime import datetime, timezone
 import streamlit as st
 
-st.set_page_config(page_title='MET-LAB | Knowledge Hub Prototype',page_icon='⚗️',layout='wide')
-
-def esc(x): return html.escape(str(x),quote=True)
-def now(): return datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-def ident(prefix): return f'{prefix}-{uuid.uuid4().hex[:6].upper()}'
+st.set_page_config(page_title='MET-LAB | Knowledge Hub V3',page_icon='📚',layout='wide')
+TYPES=['Report','Article','Procedure','Result','Equipment Manual','Lessons Learned']
+CATS=['Hydrometallurgy','Pyrometallurgy','Quality Investigation','Material Characterisation','Water Analysis','Process Optimisation','Other']
+STATUSES=['Not Started','Ongoing','Completed','On Hold']
+APPROVALS=['Draft','Under Review','Approved (Demo)','Superseded']
+PROJECTS=[
+ ('MET-001','Illustrative Gold Dissolution Study','Hydrometallurgy','Completed','Sample preparation, dissolution and reporting demonstration.','XRF, ICP','Demo Analyst'),
+ ('MET-002','Fictional Coin Blank Surface Review','Quality Investigation','Completed','Surface examination and defect classification example.','Optical microscopy, SEM-EDS','Demo Analyst'),
+ ('MET-003','Example Process Water Review','Water Analysis','Completed','Demonstration of water-test reporting.','pH, conductivity','Demo Technician'),
+ ('MET-004','Illustrative Furnace Optimisation','Process Optimisation','Completed','Process efficiency reporting example.','Temperature profiling','Demo Engineer'),
+ ('MET-005','Fictional Alloy Characterisation','Material Characterisation','Ongoing','Sample identification and comparison demonstration.','XRF, XRD','Demo Analyst'),
+]
+REPORTS=[
+ ('Sample Preparation Investigation','MET-001'),('Dissolution Test Plan','MET-001'),('Dissolution Observations','MET-001'),('Analytical Results Interpretation','MET-001'),('Dissolution Project Summary','MET-001'),
+ ('Surface Inspection Findings','MET-002'),('Microscopy Observations','MET-002'),('SEM-EDS Example Review','MET-002'),('Coin Blank Quality Summary','MET-002'),
+ ('Water Monitoring Overview','MET-003'),('Conductivity Trend Interpretation','MET-003'),('Water Sampling Review','MET-003'),
+ ('Furnace Performance Overview','MET-004'),('Temperature Profile Review','MET-004'),('Process Efficiency Assessment','MET-004'),('Improvement Opportunities','MET-004'),
+ ('Alloy Sample Identification','MET-005'),('XRF Screening Comparison','MET-005'),('Materials Characterisation Summary','MET-005')]
+PROCEDURES=[('Illustrative Surface Examination Workflow','MET-002'),('Fictional Water Sampling Workflow','MET-003')]
+RESULTS=[('Example Dissolution Results Template','MET-001'),('Example Alloy Analysis Results Template','MET-005')]
 
 def seed():
- return {
- 'projects':[
-  {'id':'PRJ-001','title':'Illustrative Gold Dissolution Study','category':'Hydrometallurgy','owner':'Demo Editor','status':'Active','description':'Fictional experiment design and reporting workflow.'},
-  {'id':'PRJ-002','title':'Coin Blank Surface Review','category':'Quality','owner':'Demo Admin','status':'Review','description':'Example surface inspection investigation.'},
-  {'id':'PRJ-003','title':'Process Water Monitoring','category':'Water Analysis','owner':'Demo Editor','status':'Completed','description':'Fictional water-quality reporting collection.'}],
- 'docs':[
-  {'id':'DOC-001','project':'PRJ-001','title':'Dissolution Investigation Report','type':'Report','status':'Draft','owner':'Demo Editor','deleted':False,'versions':[{'v':1,'body':'Fictional report: objectives, method, observations and interpretation. No actual results.','date':'2026-12-01 09:00 UTC','by':'Demo Editor'}]},
-  {'id':'DOC-002','project':'PRJ-002','title':'Surface Inspection Example Procedure','type':'Procedure','status':'In Review','owner':'Demo Admin','deleted':False,'versions':[{'v':1,'body':'Illustrative procedure headings only. Not an approved laboratory SOP.','date':'2026-12-02 10:00 UTC','by':'Demo Admin'}]},
-  {'id':'DOC-003','project':'PRJ-003','title':'Water Test Summary Template','type':'Result','status':'Approved (Demo)','owner':'Demo Editor','deleted':False,'versions':[{'v':1,'body':'Example table headings: date, pH, conductivity, analyst, comments. No measurements.','date':'2026-12-03 11:00 UTC','by':'Demo Editor'}]}],
- 'users':[{'name':'Demo Admin','role':'Admin'},{'name':'Demo Editor','role':'Editor'},{'name':'Demo Viewer','role':'Viewer'}],
- 'audit':[{'date':'2026-12-03 11:00 UTC','actor':'System','action':'Seeded fictional demonstration records','item':'DEMO'}]
- }
-if 'demo_db' not in st.session_state:st.session_state.demo_db=seed()
-if 'persona' not in st.session_state:st.session_state.persona='Demo Admin'
-db=st.session_state.demo_db
+ projects=[{'id':pid,'title':title,'category':cat,'status':status,'objective':objective,'technique':tech,'owner':owner,'findings':'No real laboratory findings.','recommendations':'Illustrative project only.'} for pid,title,cat,status,objective,tech,owner in PROJECTS]
+ docs=[]
+ for i,(title,pid,typ) in enumerate([(a,b,'Report') for a,b in REPORTS]+[(a,b,'Procedure') for a,b in PROCEDURES]+[(a,b,'Result') for a,b in RESULTS],1):
+  docs.append({'id':f'DOC-{i:03d}','project':pid,'title':title,'type':typ,'description':f'Fictional {typ.lower()} record for a demonstration of the knowledge library. No real measurements, methods or departmental information.', 'keywords':'demo, metallurgy, example','author':'MET-LAB Demo','approval':'Approved (Demo)' if i%4==0 else 'Draft','revision':'1','deleted':False,'history':[{'version':1,'date':'2026-12-01','summary':'Fictional initial entry'}]})
+ return {'projects':projects,'docs':docs,'activity':[{'time':'2026-12-01','action':'Loaded fictional demo dataset','record':'23 demonstration documents'}]}
 
-def log(action,item):db['audit'].insert(0,{'date':now(),'actor':st.session_state.persona,'action':action,'item':item})
-def role():return next((u['role'] for u in db['users'] if u['name']==st.session_state.persona),'Viewer')
-def can_edit():return role() in ('Admin','Editor')
-def can_admin():return role()=='Admin'
+if 'v3data' not in st.session_state:st.session_state.v3data=seed()
+if 'v3role' not in st.session_state:st.session_state.v3role='Admin'
+db=st.session_state.v3data
+
+def esc(x):return html.escape(str(x),quote=True)
+def timestamp():return datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+def new_id(prefix):return f'{prefix}-{uuid.uuid4().hex[:6].upper()}'
+def log(action,item):db['activity'].insert(0,{'time':timestamp(),'action':action,'record':item})
+def edit():return st.session_state.v3role in ('Admin','Editor')
+def admin():return st.session_state.v3role=='Admin'
 def project_name(pid):return next((p['title'] for p in db['projects'] if p['id']==pid),pid)
-def header(label,title,subtitle):st.markdown(f'<div class="hero"><small>{esc(label)}</small><h1>{esc(title)}</h1><p>{esc(subtitle)}</p></div>',unsafe_allow_html=True)
-def tile(title,body,tag='DEMO'):
- st.markdown(f'<div class="tile"><span class="pill">{esc(tag)}</span><h4>{esc(title)}</h4><p>{esc(body)}</p></div>',unsafe_allow_html=True)
-def latest(d):return d['versions'][-1]
-
+def hero(kicker,title,description):st.markdown(f'<div class="hero"><small>{esc(kicker)}</small><h1>{esc(title)}</h1><p>{esc(description)}</p></div>',unsafe_allow_html=True)
+def card(title,desc,badge):st.markdown(f'<div class="card"><span class="badge">{esc(badge)}</span><h4>{esc(title)}</h4><p>{esc(desc)}</p></div>',unsafe_allow_html=True)
 st.markdown('''<style>
-.stApp{background:#f3f7fa}.block-container{max-width:1250px;padding-top:1.4rem}
-[data-testid="stSidebar"]{background:#12243e}[data-testid="stSidebar"] *{color:#e9f5f7!important}
-.hero{background:linear-gradient(110deg,#12243e,#166478);color:white;border-radius:17px;padding:27px;margin:0 0 20px}
-.hero h1{color:white;margin:6px 0;font-size:2rem}.hero p{color:#d5edf1;margin:0}.hero small{color:#94e9e0;letter-spacing:.15em;font-weight:800}
-.tile{background:white;border:1px solid #dde7ed;border-radius:13px;padding:17px;margin:8px 0}.tile h4{color:#142d43;margin:9px 0}.tile p{color:#566c7c;margin:0;white-space:pre-wrap}
-.pill{background:#e3f5f1;color:#087f82;border-radius:40px;padding:4px 10px;font-size:.75rem;font-weight:700}
-[data-testid="stMetric"]{background:white;padding:14px;border-radius:12px;border:1px solid #dde7ed}
-@media(max-width:640px){.hero h1{font-size:1.5rem}}
+.stApp{background:#f4f7fb}.block-container{max-width:1320px;padding-top:1.6rem}
+[data-testid="stSidebar"]{background:#14253c}[data-testid="stSidebar"] *{color:#e7f3f8!important}
+.hero{background:linear-gradient(110deg,#14253c,#14647b);border-radius:18px;padding:30px;color:#fff;margin-bottom:20px}
+.hero h1{color:#fff;margin:7px 0;font-size:2rem}.hero p{color:#d7eaf0;margin:0}.hero small{color:#8ce7dc;letter-spacing:.12em;font-weight:800}
+.card{background:#fff;border:1px solid #dde7ee;border-radius:13px;padding:18px;margin:10px 0}.card h4{color:#18324a;margin:10px 0}.card p{color:#5e7382;margin:0}
+.badge{background:#e2f4f0;color:#087f82;border-radius:50px;padding:5px 10px;font-size:.76rem;font-weight:700}
+[data-testid="stMetric"]{background:#fff;border:1px solid #dde7ee;border-radius:13px;padding:16px}
+@media(max-width:640px){.hero{padding:20px}.hero h1{font-size:1.55rem}}
 </style>''',unsafe_allow_html=True)
-st.sidebar.markdown('### ⚗️ MET-LAB')
-st.sidebar.caption('KNOWLEDGE HUB · FICTIONAL PROTOTYPE')
-page=st.sidebar.radio('Navigate',['Home','Public Projects','Public Documents','Department Access','About'])
+st.sidebar.markdown('### 📚 MET-LAB')
+st.sidebar.caption('METALLURGICAL KNOWLEDGE HUB · V3')
+page=st.sidebar.radio('Navigation',['Dashboard','Project Library','Document Library','Upload Documents','Research Articles','Laboratory Procedures','Experimental Results','Equipment Library','Lessons Learned','Search Library','Recycle Bin','Reports & Export','Administration','About'])
 st.sidebar.divider()
-st.sidebar.warning('DEMO ONLY. Role selection is not secure login. Do not enter real workplace information or upload confidential documents. File uploads are session-only.')
+st.sidebar.warning('PUBLIC FICTIONAL DEMO. Do not enter real workplace information or upload confidential files.')
 
-if page=='Home':
- header('PUBLIC PORTAL','Metallurgical Knowledge Hub','Public learning resources plus a simulated private departmental workspace.')
- a,b,c=st.columns(3)
- a.metric('Fictional projects',3);b.metric('Public sample records',3);c.metric('Real departmental records',0)
- tile('Public knowledge','Browse fictional projects and examples without entering the departmental workspace.','OPEN')
- tile('Department workspace','Try project editing, fictional file attachments, revision history, recycle bin and role-based screens. All changes remain in this browser session.','SIMULATED')
-elif page=='Public Projects':
- header('PUBLIC LIBRARY','Public Projects','Read-only fictional project examples.')
- for p in seed()['projects']:tile(p['title'],p['description'],p['category'])
-elif page=='Public Documents':
- header('PUBLIC LIBRARY','Public Documents','Read-only fictional summaries, not real files or approved procedures.')
- q=st.text_input('Search public examples')
- for d in seed()['docs']:
-  if q.casefold() in (d['title']+' '+latest(d)['body']).casefold():tile(d['title'],latest(d)['body'],d['type'])
-elif page=='About':
- header('ABOUT','Hybrid by Design','The public library and departmental prototype are separate.')
- tile('Prototype data lifecycle','The departmental data lives only in Streamlit session state. It is not saved in a database, shared across users or backed up. Refreshes, restarts or session expiry may reset it.','SESSION ONLY')
- tile('Production requirements','Microsoft Entra ID authentication, server-side role enforcement, IT-approved private file storage, database, auditing and backups are required before any real use.','NOT PRODUCTION')
+if page=='Dashboard':
+ hero('METALLURGICAL KNOWLEDGE','Knowledge Hub Dashboard','A realistic demonstration of the original local library, using 23 entirely fictional document records.')
+ docs=[d for d in db['docs'] if not d['deleted']]
+ cols=st.columns(4)
+ for c,label,value in zip(cols,['Projects','Active Documents','Ongoing Projects','Completed Projects'],[len(db['projects']),len(docs),sum(p['status']=='Ongoing' for p in db['projects']),sum(p['status']=='Completed' for p in db['projects'])]):c.metric(label,value)
+ cols=st.columns(4)
+ for c,t in zip(cols,['Report','Article','Procedure','Result']):c.metric(t+'s',sum(d['type']==t for d in docs))
+ a,b=st.columns(2)
+ with a:
+  st.subheader('Projects by status')
+  st.bar_chart({s:sum(p['status']==s for p in db['projects']) for s in STATUSES},horizontal=False)
+ with b:
+  st.subheader('Projects by category')
+  st.bar_chart({cat:sum(p['category']==cat for p in db['projects']) for cat in CATS})
+ st.subheader('Recent demonstration records')
+ st.dataframe([{'Document':d['title'],'Project':project_name(d['project']),'Type':d['type']} for d in reversed(docs[-5:])],hide_index=True,width='stretch')
+elif page=='Project Library':
+ hero('PROJECT COLLECTIONS','Project Library','Five fictional collections, with project editing and linked documents.')
+ for p in db['projects']:
+  with st.expander(f"{p['id']} · {p['title']} · {p['status']}"):
+   st.write(p['objective']);st.caption(f"{p['category']} | {p['technique']} | {p['owner']}")
+   st.write('Active linked documents:',sum(d['project']==p['id'] and not d['deleted'] for d in db['docs']))
+   if edit():
+    with st.form('project_'+p['id']):
+     title=st.text_input('Project title',value=p['title']);objective=st.text_area('Objective',value=p['objective'])
+     cat=st.selectbox('Category',CATS,index=CATS.index(p['category']))
+     status=st.selectbox('Status',STATUSES,index=STATUSES.index(p['status']))
+     technique=st.text_input('Analytical technique',value=p['technique']);owner=st.text_input('Responsible person (fictional)',value=p['owner'])
+     findings=st.text_area('Findings',value=p['findings']);recommendations=st.text_area('Recommendations',value=p['recommendations'])
+     if st.form_submit_button('Save project changes'):
+      if not title.strip():st.error('Title required.')
+      else:p.update(title=title.strip()[:120],objective=objective[:3000],category=cat,status=status,technique=technique[:200],owner=owner[:120],findings=findings[:3000],recommendations=recommendations[:3000]);log('Updated fictional project',p['id']);st.rerun()
+ if edit():
+  st.subheader('Register fictional project')
+  with st.form('new_project',clear_on_submit=True):
+   title=st.text_input('New project name');cat=st.selectbox('Project category',CATS);objective=st.text_area('Project objective')
+   if st.form_submit_button('Register project'):
+    if not title.strip():st.error('Title required.')
+    else:
+     pid=new_id('MET');db['projects'].append({'id':pid,'title':title.strip()[:120],'category':cat,'status':'Not Started','objective':objective[:3000],'technique':'','owner':'Demo Editor','findings':'','recommendations':''});log('Registered fictional project',pid);st.rerun()
+elif page in ['Document Library','Research Articles','Laboratory Procedures','Experimental Results','Equipment Library','Lessons Learned','Search Library']:
+ hero('DOCUMENT REGISTER',page,'Search, review and edit fictional records. No real company documents are connected.')
+ presets={'Research Articles':'Article','Laboratory Procedures':'Procedure','Experimental Results':'Result','Equipment Library':'Equipment Manual','Lessons Learned':'Lessons Learned'}
+ q=st.text_input('Search title, keywords, description or project')
+ types=['All']+TYPES
+ preset=presets.get(page)
+ kind=st.selectbox('Document type',types,index=types.index(preset) if preset else 0)
+ approval=st.selectbox('Approval status',['All']+APPROVALS)
+ project=st.selectbox('Project',['All']+[p['id'] for p in db['projects']],format_func=lambda x:'All projects' if x=='All' else f'{x}: {project_name(x)}')
+ docs=[d for d in db['docs'] if not d['deleted'] and (kind=='All' or d['type']==kind) and (approval=='All' or d['approval']==approval) and (project=='All' or d['project']==project) and q.casefold() in ' '.join([d['title'],d['description'],d['keywords'],project_name(d['project'])]).casefold()]
+ st.caption(f'{len(docs)} fictional records match your filters')
+ for d in docs:
+  with st.expander(f"{d['title']} | {d['type']} | rev {d['revision']}"):
+   st.write('Project:',project_name(d['project']));st.write('Description:',d['description']);st.caption(f"Keywords: {d['keywords']} | Author: {d['author']} | Approval: {d['approval']}")
+   st.download_button('Download fictional summary',d['description'],file_name=d['id']+'.txt',mime='text/plain',key='dl'+d['id'])
+   with st.expander('Revision history'):
+    for h in reversed(d['history']):st.write(f"Revision {h['version']} | {h['date']} | {h['summary']}")
+   if edit():
+    with st.form('edit_'+d['id']):
+     title=st.text_input('Document title',value=d['title'])
+     typ=st.selectbox('Type',TYPES,index=TYPES.index(d['type']))
+     pids=[p['id'] for p in db['projects']]
+     pid=st.selectbox('Linked project',pids,index=pids.index(d['project']),format_func=project_name)
+     desc=st.text_area('Fictional summary',value=d['description'])
+     keywords=st.text_input('Keywords',value=d['keywords']);author=st.text_input('Author/source',value=d['author'])
+     appr=st.selectbox('Approval status',APPROVALS,index=APPROVALS.index(d['approval']))
+     if st.form_submit_button('Save document revision'):
+      if not title.strip():st.error('Title required.')
+      else:
+       d.update(title=title.strip()[:120],type=typ,project=pid,description=desc[:10000],keywords=keywords[:500],author=author[:120],approval=appr)
+       d['history'].append({'version':len(d['history'])+1,'date':timestamp(),'summary':'Fictional metadata and summary revision'});d['revision']=str(len(d['history']));log('Edited fictional document',d['id']);st.rerun()
+    if st.button('Move to recycle bin',key='trash'+d['id']):d['deleted']=True;log('Recycled fictional document',d['id']);st.rerun()
+elif page=='Upload Documents':
+ hero('DOCUMENT ENTRY','Add Demonstration Document','Create fictional document records from the website without changing Python.')
+ st.warning('Real file uploads are disabled on this public demo. Enter fictional text only.')
+ if edit():
+  with st.form('new_doc',clear_on_submit=True):
+   title=st.text_input('Document title');pid=st.selectbox('Project',[p['id'] for p in db['projects']],format_func=project_name)
+   kind=st.selectbox('Document type',TYPES);desc=st.text_area('Fictional document summary');keywords=st.text_input('Keywords')
+   if st.form_submit_button('Save demonstration record'):
+    if not title.strip() or not desc.strip():st.error('Title and summary required.')
+    else:
+     did=new_id('DOC');db['docs'].append({'id':did,'project':pid,'title':title.strip()[:120],'type':kind,'description':desc[:10000],'keywords':keywords[:500],'author':'Demo Editor','approval':'Draft','revision':'1','deleted':False,'history':[{'version':1,'date':timestamp(),'summary':'New fictional entry'}]});log('Added fictional document',did);st.rerun()
+ else:st.info('Select Editor or Admin under Administration to try editing.')
+elif page=='Recycle Bin':
+ hero('DOCUMENT RECOVERY','Recycle Bin','Restore records removed during this demonstration.')
+ deleted=[d for d in db['docs'] if d['deleted']]
+ st.caption(f'{len(deleted)} fictional records in recycle bin')
+ for d in deleted:
+  with st.container(border=True):
+   st.write(d['title'])
+   if edit() and st.button('Restore',key='restore'+d['id']):d['deleted']=False;log('Restored fictional document',d['id']);st.rerun()
+   if admin() and st.button('Permanently remove demo record',key='purge'+d['id']):db['docs'].remove(d);log('Purged fictional document',d['id']);st.rerun()
+elif page=='Reports & Export':
+ hero('REPORTING','Reports & Export','Export demonstration registers, without real laboratory data.')
+ import csv,io
+ def csv_data(records,fields):
+  out=io.StringIO();w=csv.DictWriter(out,fieldnames=fields,extrasaction='ignore');w.writeheader();w.writerows(records);return out.getvalue().encode('utf-8-sig')
+ a,b=st.columns(2)
+ a.metric('Registered projects',len(db['projects']));b.metric('Active documents',sum(not d['deleted'] for d in db['docs']))
+ st.download_button('Export fictional project register (CSV)',csv_data(db['projects'],['id','title','category','status','objective','technique','owner']),'demo_projects.csv','text/csv')
+ st.download_button('Export fictional document register (CSV)',csv_data([d for d in db['docs'] if not d['deleted']],['id','project','title','type','approval','revision','author','keywords']),'demo_documents.csv','text/csv')
+elif page=='Administration':
+ hero('DEMO CONTROLS','Administration','Simulate employee permissions and inspect session activity.')
+ st.error('Role selection is a demonstration, NOT real authentication. Any visitor can choose Admin.')
+ st.selectbox('Simulated role',['Admin','Editor','Viewer'],key='v3role')
+ st.dataframe(db['activity'][:30],hide_index=True,width='stretch')
+ if admin() and st.button('Reset to original fictional dataset'):
+  st.session_state.v3data=seed();st.rerun()
 else:
- header('DEPARTMENT ACCESS','Private Library Simulator','Explore departmental workflows using fictional records. This is NOT an authenticated private area.')
- st.error('SIMULATION: Anyone visiting this public demo can select any demo role. Do not treat this page as confidential.')
- personas=[u['name'] for u in db['users']]
- if st.session_state.persona not in personas:st.session_state.persona=personas[0]
- st.selectbox('Simulated employee (no password or authentication)',personas,key='persona')
- st.info(f'Current demonstration role: {role()}. Data and permissions are simulated, not security controls.')
- tabs=['Dashboard','Projects','Documents','Recycle Bin','Activity']
- if can_admin():tabs.append('Users & Roles')
- tab=st.radio('Workspace module',tabs,horizontal=True)
- if tab=='Dashboard':
-  active=[d for d in db['docs'] if not d['deleted']]
-  a,b,c,d=st.columns(4)
-  a.metric('Projects',len(db['projects']));b.metric('Active documents',len(active));c.metric('In recycle bin',sum(x['deleted'] for x in db['docs']));d.metric('Demo users',len(db['users']))
-  st.subheader('Recent activity')
-  st.dataframe(db['audit'][:10],hide_index=True,width='stretch')
- elif tab=='Projects':
-  st.subheader('Project collections')
-  for p in db['projects']:
-   with st.expander(f"{p['id']} · {p['title']} · {p['status']}"):
-    st.write(p['description']);st.caption(f"Category: {p['category']} | Owner: {p['owner']}")
-    st.write(f"Linked active records: {sum(d['project']==p['id'] and not d['deleted'] for d in db['docs'])}")
-    if can_edit():
-     with st.form('project_edit_'+p['id']):
-      newtitle=st.text_input('Edit project name',value=p['title'])
-      newdesc=st.text_area('Edit description',value=p['description'])
-      categories=['Hydrometallurgy','Quality','Water Analysis','Materials','Other']
-      newcat=st.selectbox('Edit category',categories,index=categories.index(p['category']) if p['category'] in categories else 4)
-      statuses=['Active','Review','Completed','On Hold']
-      newstatus=st.selectbox('Project status',statuses,index=statuses.index(p['status']))
-      if st.form_submit_button('Save project changes'):
-       if not newtitle.strip():st.error('Project title is required.')
-       else:
-        p.update(title=newtitle.strip()[:120],description=newdesc[:2000],category=newcat,status=newstatus)
-        log('Edited project',p['id']);st.rerun()
-  if can_edit():
-   st.subheader('Register fictional project')
-   with st.form('new_project',clear_on_submit=True):
-    title=st.text_input('Project title');cat=st.selectbox('Category',['Hydrometallurgy','Quality','Water Analysis','Materials','Other'])
-    description=st.text_area('Description (fictional only)')
-    if st.form_submit_button('Create project'):
-     if not title.strip():st.error('Enter a project title.')
-     else:
-      pid=ident('PRJ');db['projects'].append({'id':pid,'title':title.strip()[:120],'category':cat,'owner':st.session_state.persona,'status':'Active','description':description[:2000]});log('Created project',pid);st.rerun()
-  else:st.caption('Viewer role can read projects but cannot modify them.')
- elif tab=='Documents':
-  st.subheader('Document register')
-  search=st.text_input('Search title, content or project')
-  typ=st.selectbox('Filter type',['All','Report','Procedure','Article','Result','Other'])
-  active=[d for d in db['docs'] if not d['deleted'] and (typ=='All' or d['type']==typ) and search.casefold() in (d['title']+' '+latest(d)['body']+' '+project_name(d['project'])).casefold()]
-  st.caption(f'{len(active)} matching fictional document records')
-  for d in active:
-   with st.expander(f"{d['id']} · {d['title']} · v{latest(d)['v']} · {d['status']}"):
-    st.caption(f"{project_name(d['project'])} | {d['type']} | Owner: {d['owner']}")
-    st.write(latest(d)['body'])
-    if d.get('attachment'):
-     st.download_button('Download demo attachment',d['attachment']['data'],file_name=d['attachment']['name'],mime=d['attachment']['mime'],key='file'+d['id'])
-    st.download_button('Download fictional text',latest(d)['body'],file_name=d['id']+'.txt',mime='text/plain',key='dl'+d['id'])
-    with st.expander('Version history'):
-     for v in reversed(d['versions']):st.write(f"Version {v['v']} | {v['date']} | {v['by']}");st.caption(v['body'])
-    if can_edit():
-     with st.form('metadata'+d['id']):
-      newtitle=st.text_input('Edit document title',value=d['title'])
-      choices=[p['id'] for p in db['projects']]
-      newproject=st.selectbox('Linked project',choices,index=choices.index(d['project']),format_func=project_name)
-      types=['Report','Procedure','Article','Result','Other']
-      newtype=st.selectbox('Document type',types,index=types.index(d['type']))
-      if st.form_submit_button('Save document details'):
-       if not newtitle.strip():st.error('Document title required.')
-       else:
-        d.update(title=newtitle.strip()[:120],project=newproject,type=newtype)
-        log('Edited document details',d['id']);st.rerun()
-     with st.form('rev'+d['id']):
-      body=st.text_area('New revision text (fictional only)',value=latest(d)['body'],height=110)
-      status=st.selectbox('Document status',['Draft','In Review','Approved (Demo)'],index=['Draft','In Review','Approved (Demo)'].index(d['status']))
-      submit=st.form_submit_button('Save new version')
-      if submit:
-       if not body.strip():st.error('Revision text cannot be empty.')
-       else:
-        d['versions'].append({'v':latest(d)['v']+1,'body':body[:10000],'date':now(),'by':st.session_state.persona});d['status']=status;log('Added document revision',d['id']);st.rerun()
-     if st.button('Move to recycle bin',key='delete'+d['id']):d['deleted']=True;log('Moved document to recycle bin',d['id']);st.rerun()
-  if can_edit():
-   st.subheader('Add document from the website')
-   st.caption('Demo files only. Attach a small fictional PDF, DOCX, XLSX or TXT file (maximum 1 MB). It stays in this temporary session, not permanent storage.')
-   with st.form('create_doc',clear_on_submit=True):
-    title=st.text_input('Document title')
-    pid=st.selectbox('Project',[p['id'] for p in db['projects']],format_func=project_name)
-    kind=st.selectbox('Type',['Report','Procedure','Article','Result','Other'])
-    body=st.text_area('Fictional content / summary')
-    attachment=st.file_uploader('Optional fictional file',type=['pdf','docx','xlsx','txt'],help='Only fictional demonstration files. Never upload company reports.')
-    if st.form_submit_button('Save document'):
-     if not title.strip() or not body.strip():st.error('Title and summary are required.')
-     elif attachment is not None and attachment.size>1_000_000:st.error('The demo file must be smaller than 1 MB.')
-     else:
-      did=ident('DOC')
-      d={'id':did,'project':pid,'title':title.strip()[:120],'type':kind,'status':'Draft','owner':st.session_state.persona,'deleted':False,'versions':[{'v':1,'body':body[:10000],'date':now(),'by':st.session_state.persona}]}
-      if attachment is not None:
-       d['attachment']={'name':attachment.name.split('/')[-1].split('\\')[-1][:120],'mime':attachment.type or 'application/octet-stream','data':attachment.getvalue()}
-      db['docs'].append(d);log('Created document record',did);st.rerun()
- elif tab=='Recycle Bin':
-  deleted=[d for d in db['docs'] if d['deleted']]
-  st.caption(f'{len(deleted)} deleted demonstration records')
-  for d in deleted:
-   with st.container(border=True):
-    st.write(f"{d['id']} · {d['title']}")
-    if can_edit() and st.button('Restore',key='restore'+d['id']):d['deleted']=False;log('Restored document',d['id']);st.rerun()
-    if can_admin() and st.button('Permanently remove (demo)',key='purge'+d['id']):db['docs'].remove(d);log('Permanently removed demo document',d['id']);st.rerun()
-  if not can_edit():st.caption('Viewer cannot restore or remove records.')
- elif tab=='Activity':
-  st.subheader('Session activity history')
-  st.dataframe(db['audit'],hide_index=True,width='stretch')
-  st.download_button('Export demo audit JSON',json.dumps(db['audit'],indent=2),file_name='fictional_audit.json',mime='application/json')
- else:
-  st.subheader('Simulated users and roles')
-  st.dataframe(db['users'],hide_index=True,width='stretch')
-  with st.form('adduser',clear_on_submit=True):
-   name=st.text_input('Fictional display name');newrole=st.selectbox('Role',['Viewer','Editor','Admin'])
-   if st.form_submit_button('Add demo user'):
-    if not name.strip():st.error('Enter a name.')
-    elif any(u['name'].casefold()==name.strip().casefold() for u in db['users']):st.error('That demo name already exists.')
-    else:db['users'].append({'name':name.strip()[:80],'role':newrole});log('Added demo user',name.strip()[:80]);st.rerun()
-  st.subheader('Edit a demo employee role')
-  user_name=st.selectbox('Select demo employee',[u['name'] for u in db['users']],key='edit_user_name')
-  selected_user=next(u for u in db['users'] if u['name']==user_name)
-  with st.form('edit_role'):
-   newrole=st.selectbox('Change role to',['Viewer','Editor','Admin'],index=['Viewer','Editor','Admin'].index(selected_user['role']))
-   if st.form_submit_button('Save role'):
-    if user_name==st.session_state.persona and newrole!='Admin':st.error('Switch to another demo admin before removing your own demo admin role.')
-    else:selected_user['role']=newrole;log('Updated demo role',user_name);st.rerun()
-  st.caption('No emails, passwords, invitations or real identity checks are used.')
-  st.divider()
-  if st.button('Reset all fictional workspace data'):
-   st.session_state.demo_db=seed();st.session_state.persona='Demo Admin';st.rerun()
-st.caption('MET-LAB | Fictional prototype only | No private storage or secure authentication')
+ hero('ABOUT','Public Demo, Private Future','The online demo reproduces the structure and document counts of the original application, not its confidential content.')
+ card('Public website','Five fictional projects and 23 fictional document records: 19 reports, 2 procedures and 2 results.','PUBLIC')
+ card('Local original','Your original SQLite database and uploaded files remain on your PC and are not linked to this site.','SEPARATE')
+ card('Production requirement','IT-approved private hosting, Microsoft Entra ID, shared database and protected file storage are required before departmental use.','FUTURE')
+st.caption('MET-LAB V3 | Public demonstration | Fictional data only | Session changes are temporary')
